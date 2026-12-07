@@ -16,7 +16,7 @@ URL = ("https://www.rossmann.pl/Produkt/Nici-dentystyczne-i-flossery/"
        "Prokudent-uchwyty-z-nicia-dentystyczna-40-szt,293272,13165")
 BRAND_URL = "https://www.rossmann.pl/marka/Prokudent,6062"
 
-REGULAR_PRICE = 10 #7.49          # обычная цена; всё что ниже = скидка
+REGULAR_PRICE = 7.49          # обычная цена; всё что ниже = скидка
 
 TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
