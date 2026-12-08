@@ -2,7 +2,7 @@ name: Cron registration test
 
 on:
   schedule:
-    - cron: "25 * * * *"
+    - cron: "2 * * * *"
   workflow_dispatch:
 
 jobs:
