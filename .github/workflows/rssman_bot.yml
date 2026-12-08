@@ -2,7 +2,7 @@ name: Rossmann price check
 
 on:
   schedule:
-    - cron: "0 11 * * *"   
+    - cron: "*/15 * * * *"   
   workflow_dispatch:        
 
 jobs:
