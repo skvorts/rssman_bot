@@ -32,30 +32,59 @@ def to_decimal(value):
     return Decimal(value.replace(",", ".")) if value else None
 
 
+
 def get_price():
     r = requests.get(URL, headers=HEADERS, timeout=30)
     r.raise_for_status()
 
+    print("HTTP:", r.status_code)
+    print("Размер HTML:", len(r.text))
+    print("URL:", r.url)
+
     soup = BeautifulSoup(r.text, "html.parser")
     text = soup.get_text(" ", strip=True)
 
-    def find(pattern):
-        m = re.search(pattern, text, re.I)
-        return to_decimal(m.group(1)) if m else None
+    print("\n--- ВСЕ ЦЕНЫ ---")
+    print(re.findall(r"\d+[,.]\d{2}\s*zł", text, re.I)[:30])
 
-    # Текущая цена: мета-тег надёжнее, чем первая цена в тексте страницы
-    meta = (
-        soup.find("meta", attrs={"property": "product:price:amount"})
-        or soup.find("meta", attrs={"name": "product:price:amount"})
+    print("\n--- УПОМИНАНИЯ 30 ДНЕЙ ---")
+    for m in re.finditer(r"30 dni", text, re.I):
+        print(text[max(0, m.start()-150):m.start()+250])
+
+    print("\n--- META PRICE ---")
+    for meta in soup.find_all("meta"):
+        if "price" in str(meta).lower():
+            print(meta)
+
+    print("\n--- JSON-LD ---")
+    for script in soup.find_all("script", type="application/ld+json"):
+        print(script.get_text()[:3000])
+
+    current = None
+    meta = soup.find(
+        "meta",
+        attrs={"property": "product:price:amount"}
     )
-    current = to_decimal(meta["content"]) if meta and meta.get("content") else None
+
+    if meta and meta.get("content"):
+        current = to_decimal(meta["content"])
+
     if current is None:
-        current = find(r"(\d+,\d{2})\s*zł")
+        match = re.search(r"(\d+[,.]\d{2})\s*zł", text, re.I)
+        if match:
+            current = to_decimal(match.group(1))
 
-    # Официальная минимальная цена за 30 дней (показывается только при акции)
-    lowest = find(r"Najniższa cena z (?:ostatnich )?30 dni przed obniżką[:\s]*(\d+,\d{2})")
+    lowest = None
+    match = re.search(
+        r"Najniższa cena z (?:ostatnich )?"
+        r"30 dni przed obniżką[:\s]*(\d+[,.]\d{2})",
+        text,
+        re.I
+    )
 
-    print("Все цены в тексте страницы:", re.findall(r"\d+,\d{2}\s*zł", text)[:10])
+    if match:
+        lowest = to_decimal(match.group(1))
+
     return current, lowest
 
 
