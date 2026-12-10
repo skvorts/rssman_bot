@@ -33,60 +33,57 @@ def to_decimal(value):
 
 
 
+
 def get_price():
     r = requests.get(URL, headers=HEADERS, timeout=30)
     r.raise_for_status()
 
-    print("HTTP:", r.status_code)
-    print("Размер HTML:", len(r.text))
-    print("URL:", r.url)
-
     soup = BeautifulSoup(r.text, "html.parser")
     text = soup.get_text(" ", strip=True)
 
-    print("\n--- ВСЕ ЦЕНЫ ---")
-    print(re.findall(r"\d+[,.]\d{2}\s*zł", text, re.I)[:30])
+    def get_meta(prop):
+        tag = soup.find(
+            "meta",
+            attrs={"property": prop}
+        )
+        if tag and tag.get("content"):
+            return to_decimal(tag["content"])
+        return None
 
-    print("\n--- УПОМИНАНИЯ 30 ДНЕЙ ---")
-    for m in re.finditer(r"30 dni", text, re.I):
-        print(text[max(0, m.start()-150):m.start()+250])
+    # Акционная цена — приоритетная
+    current = get_meta("product:sale_price:amount")
 
-    print("\n--- META PRICE ---")
-    for meta in soup.find_all("meta"):
-        if "price" in str(meta).lower():
-            print(meta)
-
-    print("\n--- JSON-LD ---")
-    for script in soup.find_all("script", type="application/ld+json"):
-        print(script.get_text()[:3000])
-
-    current = None
-    meta = soup.find(
-        "meta",
-        attrs={"property": "product:price:amount"}
-    )
-
-    if meta and meta.get("content"):
-        current = to_decimal(meta["content"])
-
+    # Обычная цена — если акции нет
     if current is None:
-        match = re.search(r"(\d+[,.]\d{2})\s*zł", text, re.I)
-        if match:
-            current = to_decimal(match.group(1))
+        current = get_meta("product:price:amount")
 
+    # Резервный поиск цены в тексте
+    if current is None:
+        match = re.search(
+            r"(\d+)\s*,\s*(\d{2})\s*zł",
+            text,
+            re.I
+        )
+        if match:
+            current = Decimal(
+                f"{match.group(1)}.{match.group(2)}"
+            )
+    # Минимальная цена за 30 дней
     lowest = None
     match = re.search(
-        r"Najniższa cena z (?:ostatnich )?"
-        r"30 dni przed obniżką[:\s]*(\d+[,.]\d{2})",
+        r"Najniższa cena z "
+        r"(?:ostatnich )?30 dni przed obniżką"
+        r"[:\s]*(\d+)\s*,\s*(\d{2})",
         text,
         re.I
     )
-
     if match:
-        lowest = to_decimal(match.group(1))
-
+        lowest = Decimal(
+            f"{match.group(1)}.{match.group(2)}"
+        )
+    print("Текущая цена:", current)
+    print("Минимальная за 30 дней:", lowest)
     return current, lowest
-
 
 def send(text):
     requests.post(
